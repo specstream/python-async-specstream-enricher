@@ -68,6 +68,8 @@ def _call(path: str, key: str, params: dict | None = None, body: dict | None = N
                 message = detail.get("message") if isinstance(detail, dict) else str(detail)
             except ValueError:
                 message = error.reason
+            finally:
+                error.close()
             if error.code in (429, 503) and attempt < tries - 1:
                 time.sleep(min(float(error.headers.get("Retry-After") or 2 ** attempt), 30))
                 continue
