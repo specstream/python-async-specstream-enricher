@@ -159,15 +159,21 @@ class Enricher:
         out = []
         for row, (site, found_on) in zip(rows, sites):
             page = pages.get(site, {})
-            record = {**row, **{c: "" for c in OUT_COLUMNS}, "website": site, "enriched_at": stamp}
+            found = {c: "" for c in OUT_COLUMNS}
+            found.update(website=site, enriched_at=stamp)
             if page:
-                record.update(socials(page))
-                record.update(title=page.get("title") or "", description=describe(page), read_status=page.get("status") or "",
-                              emails=" ".join(sorted({(e.get("address") if isinstance(e, dict) else str(e)) or ""
-                                                       for e in page.get("emails") or []} - {""})))
-            record["sources"] = " ".join(([site] if page.get("status") == "ok" else []) + found_on)
-            out.append(record)
+                found.update(socials(page))
+                found.update(title=page.get("title") or "", description=describe(page), read_status=page.get("status") or "",
+                             emails=" ".join(sorted({(e.get("address") if isinstance(e, dict) else str(e)) or ""
+                                                     for e in page.get("emails") or []} - {""})))
+            found["sources"] = " ".join(([site] if page.get("status") == "ok" else []) + found_on)
+            # Input columns are never written over: a found value whose name the input already uses goes to specstream_<name>.
+            out.append({**row, **{out_name(c, row): v for c, v in found.items()}})
         return out
+
+
+def out_name(column: str, header) -> str:
+    return f"specstream_{column}" if column in header else column
 
 
 def estimate(rows: list[dict], domain_col: str) -> float:
@@ -217,7 +223,7 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("Set SPECSTREAM_API_KEY. Create a key under Agents & API at https://specstream.ai/workspace")
 
     budget = Budget(args.max_usd)
-    enricher_columns = header + [c for c in OUT_COLUMNS if c not in header]
+    enricher_columns = header + [out_name(c, header) for c in OUT_COLUMNS]
     new_file = not os.path.exists(args.output) or os.path.getsize(args.output) == 0
     with open(args.output, "a", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=enricher_columns, extrasaction="ignore")

@@ -25,7 +25,7 @@ python enrich.py examples/companies.csv enriched.csv --max-usd 1
 5 of 5 rows, $0.0070 spent
 ```
 
-The input needs a `company` (or `name`, `organization`, `account`) column, a `domain` (or `website`, `url`) column, or both; name others with `--name-col` and `--domain-col`. Every input column is kept, and these are added:
+The input needs a `company` (or `name`, `organization`, `account`) column, a `domain` (or `website`, `url`) column, or both; name others with `--name-col` and `--domain-col`. Every input column is kept as it is, and these are added (when the input already has a column of the same name, the found value goes to `specstream_<name>`):
 
 | Column | What it holds |
 |---|---|

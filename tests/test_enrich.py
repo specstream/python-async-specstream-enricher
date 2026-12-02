@@ -146,6 +146,24 @@ class EnrichTest(unittest.TestCase):
         self.assertEqual([c[2]["q"] for c in fake_api.FakeAPI.calls if c[1] == "/v1/web-search"], ["Hooli official website"])
         self.assertEqual([r["company"] for r in read_csv(self.out)], ["Acme", "Globex", "Hooli"])
 
+    def test_input_columns_are_kept_and_a_rerun_takes_nothing(self):
+        write_csv(self.src, [{"website": "acme.com", "description": "our own note", "title": ""},
+                             {"website": "www.globex.com", "description": "", "title": "VP"}])
+        self.assertEqual(self.run_main("--max-usd", "1")[0], 0)
+        rows = read_csv(self.out)
+        self.assertEqual([(r["website"], r["description"], r["title"]) for r in rows],
+                         [("acme.com", "our own note", ""), ("www.globex.com", "", "VP")])
+        self.assertEqual(rows[0]["specstream_website"], "https://acme.com")
+        self.assertIn("payment software", rows[0]["specstream_description"])
+        self.assertEqual(rows[0]["specstream_title"], "acme.com | Home")
+        self.assertEqual(rows[0]["emails"], "sales@acme.com")
+        fake_api.FakeAPI.calls.clear()
+        code, err = self.run_main("--max-usd", "1")
+        self.assertEqual(code, 0)
+        self.assertIn("2 already in", err)
+        self.assertEqual(fake_api.FakeAPI.calls, [])
+        self.assertEqual(len(read_csv(self.out)), 2)
+
     def test_helpers(self):
         self.assertEqual(enrich.domain_of("HTTPS://WWW.Example.com/a?b"), "example.com")
         self.assertEqual(enrich.pick_website([{"url": None}, {"url": "https://en.wikipedia.org/wiki/X"}]), "")
