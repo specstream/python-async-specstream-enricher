@@ -121,8 +121,8 @@ def socials(page: dict) -> dict:
 
 class Enricher:
     def __init__(self, key: str, budget: Budget, concurrency: int = 16):
-        self.key, self.budget = key, budget
-        self.gate = asyncio.Semaphore(concurrency)
+        self.key, self.budget, self.concurrency = key, budget, concurrency
+        self.gate: asyncio.Semaphore | None = None  # made inside the running loop, as Python 3.9 needs
 
     async def search(self, q: str) -> dict:
         async with self.gate:
@@ -147,6 +147,7 @@ class Enricher:
         return pick_website(sources), [s.get("url") for s in sources[:3] if s.get("url")]
 
     async def run(self, rows: list[dict], name_col: str, domain_col: str) -> list[dict]:
+        self.gate = asyncio.Semaphore(self.concurrency)
         sites = await asyncio.gather(*(self.website(r, name_col, domain_col) for r in rows))
         wanted = sorted({site for site, _ in sites if site})
         batches = [wanted[i:i + BATCH] for i in range(0, len(wanted), BATCH)]
